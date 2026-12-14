@@ -4,51 +4,107 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Time sync</title>
-<meta name="description" content="One-button check of your device clock against internet time, in your current time zone.">
+<meta name="description" content="Checks your device clock against internet time automatically, in your current time zone, with steps to fix it.">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e8eef0);--mute:light-dark(#5b6168,#93a1a6);--acc:#0b5d63;--line:light-dark(#e2e6e8,#22302f);--ok:#1f8a4c;--bad:#c2372b}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:24px 16px}
-main{width:100%;max-width:520px;text-align:center}
-h1{font-size:15px;font-weight:600;color:var(--mute);margin:0 0 20px}
-#time{font-size:clamp(48px,16vw,88px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e8eef0);--mute:light-dark(#5b6168,#93a1a6);--acc:#0b5d63;--line:light-dark(#e2e6e8,#22302f);--panel:light-dark(#eef5f5,#152224);--ok:#1f8a4c;--bad:#c2372b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:32px 16px}
+main{margin:0 auto;max-width:540px}
+h1{font-size:15px;font-weight:600;color:var(--mute);margin:0 0 20px;text-align:center}
+h2{font-size:18px;margin:0 0 10px}
+.clock{text-align:center}
+#time{font-size:clamp(40px,13vw,80px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}
 #date{font-size:19px;margin-top:10px}
 #zone{color:var(--mute);margin-top:4px;font-size:15px}
-button{margin:28px 0 20px;width:100%;min-height:60px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:600 19px/1 inherit;cursor:pointer}
-button:disabled{opacity:.6;cursor:wait}
-button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-#status{font-size:17px;font-weight:600;min-height:26px}
+#sync{margin:26px 0 12px;width:100%;min-height:60px;border:0;border-radius:14px;background:var(--acc);color:#fff;font-family:inherit;font-size:19px;font-weight:600;cursor:pointer}
+#sync:disabled{opacity:.6;cursor:wait}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.auto{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:15px;color:var(--mute);min-height:44px}
+.auto label{display:flex;align-items:center;gap:10px;color:var(--ink);cursor:pointer}
+.auto input{width:22px;height:22px;accent-color:var(--acc)}
+#status{font-size:17px;font-weight:600;min-height:26px;margin-top:14px;text-align:center}
 #status.ok{color:var(--ok)}#status.bad{color:var(--bad)}
-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;text-align:left;margin:20px 0 0;padding:16px 0 0;border-top:1px solid var(--line);font-size:15px}
+section{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
+ol.prog{list-style:none;margin:0;padding:0;font-size:15px}
+ol.prog li{display:flex;gap:10px;align-items:baseline;padding:4px 0;color:var(--mute)}
+ol.prog li::before{content:"○";width:1.2em;flex:none;text-align:center}
+ol.prog li.run{color:var(--ink)}ol.prog li.run::before{content:"◐";color:var(--acc)}
+ol.prog li.done{color:var(--ink)}ol.prog li.done::before{content:"✓";color:var(--ok);font-weight:700}
+ol.prog li.fail::before{content:"✕";color:var(--bad);font-weight:700}
+ol.prog li span{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--mute);text-align:right}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:15px}
 dt{color:var(--mute)}dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#fix{text-align:left;font-size:15px;margin-top:18px;padding:14px 16px;border-radius:12px;background:light-dark(#eef5f5,#152224)}
-#fix[hidden]{display:none}
-#fix b{display:block;margin-bottom:4px}
-small{display:block;color:var(--mute);margin-top:22px;font-size:13px}
+#guide{padding:16px;border-radius:12px;background:var(--panel)}
+#guide.alert{outline:2px solid var(--bad)}
+#guide select{font:inherit;font-size:16px;min-height:44px;width:100%;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-bottom:12px}
+#guide ol{margin:0;padding-left:1.4em}#guide li{margin:4px 0}
+#guide p{margin:10px 0 0;font-size:14px;color:var(--mute)}
+small{display:block;color:var(--mute);margin-top:24px;font-size:13px;text-align:center}
+@media(prefers-reduced-motion:no-preference){ol.prog li.run::before{animation:spin 1s linear infinite;display:inline-block}@keyframes spin{to{transform:rotate(360deg)}}}
 </style>
 </head>
 <body>
 <main>
   <h1>Internet time sync</h1>
-  <div id="time">--:--:--</div>
-  <div id="date">Tap the button to sync</div>
-  <div id="zone"></div>
+  <div class="clock">
+    <div id="time">--:--:--</div>
+    <div id="date">Syncing with internet time…</div>
+    <div id="zone"></div>
+  </div>
   <button id="sync" type="button">Sync date &amp; time</button>
+  <div class="auto">
+    <label><input type="checkbox" id="auto" checked> Auto-sync every minute</label>
+    <span id="next"></span>
+  </div>
   <div id="status" role="status" aria-live="polite"></div>
-  <dl id="info" hidden>
-    <dt>Source</dt><dd id="src"></dd>
-    <dt>Your device clock</dt><dd id="dev"></dd>
-    <dt>Difference</dt><dd id="diff"></dd>
-    <dt>Device time zone</dt><dd id="dz"></dd>
-    <dt>Network time zone</dt><dd id="nz"></dd>
-  </dl>
-  <div id="fix" hidden></div>
-  <small>Web pages can't change your device clock. This page shows the correct internet time and tells you how far off your device is.</small>
+
+  <section>
+    <h2>Sync steps</h2>
+    <ol class="prog" id="prog">
+      <li>Contact internet time servers<span></span></li>
+      <li>Measure network delay<span></span></li>
+      <li>Detect your current time zone<span></span></li>
+      <li>Compare with your device clock<span></span></li>
+    </ol>
+  </section>
+
+  <section id="info" hidden>
+    <h2>Result</h2>
+    <dl>
+      <dt>Source</dt><dd id="src"></dd>
+      <dt>Your device clock</dt><dd id="dev"></dd>
+      <dt>Difference</dt><dd id="diff"></dd>
+      <dt>Device time zone</dt><dd id="dz"></dd>
+      <dt>Network time zone</dt><dd id="nz"></dd>
+      <dt>Last synced</dt><dd id="last"></dd>
+    </dl>
+  </section>
+
+  <section>
+    <div id="guide">
+      <h2>Keep your device in sync automatically</h2>
+      <select id="os" aria-label="Your device">
+        <option value="android">Android</option>
+        <option value="ios">iPhone / iPad</option>
+        <option value="windows">Windows 10 / 11</option>
+        <option value="mac">Mac</option>
+        <option value="chromeos">Chromebook</option>
+        <option value="linux">Linux</option>
+      </select>
+      <ol id="osteps"></ol>
+      <p>Then come back to this page: it notices when your device clock changes and checks again by itself.</p>
+    </div>
+  </section>
+
+  <small>Browsers don't let any website change your device clock. This page shows the correct internet time and guides you to turn on automatic time on your device.</small>
 </main>
 <script>
 {
 const $ = id => document.getElementById(id);
-let offset = 0, zone = Intl.DateTimeFormat().resolvedOptions().timeZone, synced = false, timer;
+const AUTO_MS = 60000;
+let offset = 0, zone = Intl.DateTimeFormat().resolvedOptions().timeZone, synced = false, busy = false, nextAt = 0, lastAt = 0;
+
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej('timeout'), ms))]);
 
 // Each source returns {ms: server epoch ms, zone?: IANA zone from IP}
 const trace = url => async () => {
@@ -86,7 +142,6 @@ async function getIpZone() {
   ].map(f => withTimeout(f().then(z => z || Promise.reject('none')), 5000));
   try { return await Promise.any(tries); } catch { return null; }
 }
-const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej('timeout'), ms))]);
 
 async function measure(fn) {
   const t0 = performance.now(), wall0 = Date.now();
@@ -97,16 +152,8 @@ async function measure(fn) {
   return {offset: res.ms - (wall0 + rtt / 2), zone: res.zone, rtt};
 }
 
-const fmt = (ms, opts) => new Intl.DateTimeFormat(undefined, {timeZone: zone, ...opts}).format(ms);
-
-function tick() {
-  const now = Date.now() + offset;
-  $('time').textContent = fmt(now, {hour:'2-digit', minute:'2-digit', second:'2-digit'});
-  if (synced) {
-    $('date').textContent = fmt(now, {weekday:'long', year:'numeric', month:'long', day:'numeric'});
-    $('dev').textContent = new Intl.DateTimeFormat(undefined, {dateStyle:'medium', timeStyle:'medium'}).format(Date.now());
-  }
-}
+const fmt = (ms, opts, tz = zone) => new Intl.DateTimeFormat(undefined, {timeZone: tz, ...opts}).format(ms);
+const gmt = (ms, tz) => fmt(ms, {timeZoneName:'longOffset'}, tz).split(' ').pop();
 
 function human(ms) {
   const a = Math.abs(ms) / 1000;
@@ -116,71 +163,141 @@ function human(ms) {
   return (a / 86400).toFixed(1) + ' days';
 }
 
-function fixSteps() {
-  const ua = navigator.userAgent;
-  if (/iPhone|iPad|iPod/.test(ua)) return 'Settings → General → Date & Time → turn on "Set Automatically".';
-  if (/Android/.test(ua)) return 'Settings → System → Date & time → turn on "Set time automatically" and "Set time zone automatically".';
-  if (/Windows/.test(ua)) return 'Settings → Time & language → Date & time → turn on "Set time automatically" and "Set time zone automatically", then press "Sync now".';
-  if (/Mac/.test(ua)) return 'System Settings → General → Date & Time → turn on "Set time and date automatically" and "Set time zone automatically using your current location".';
-  if (/CrOS/.test(ua)) return 'Settings → Advanced → Date and time → Time zone → "Set automatically".';
-  return 'Open your device\'s Date & Time settings and turn on automatic time and automatic time zone.';
+// --- sync step progress ---
+const steps = [...$('prog').children];
+function step(i, state, note = '') {
+  steps[i].className = state;
+  steps[i].querySelector('span').textContent = note;
 }
 
+// --- device setup guides ---
+const guides = {
+  android: ['Open <b>Settings</b>.', 'Tap <b>System</b> → <b>Date &amp; time</b> (on Samsung: <b>General management</b> → <b>Date and time</b>).', 'Turn on <b>Set time automatically</b> (or <b>Automatic date and time</b>).', 'Turn on <b>Set time zone automatically</b> (or <b>Automatic time zone</b>).', 'If the time zone is still wrong, turn on <b>Location</b>, or turn automatic time zone off and pick your zone by hand.'],
+  ios: ['Open <b>Settings</b>.', 'Tap <b>General</b> → <b>Date &amp; Time</b>.', 'Turn on <b>Set Automatically</b>.', 'For the time zone: <b>Settings</b> → <b>Privacy &amp; Security</b> → <b>Location Services</b> → <b>System Services</b> → turn on <b>Setting Time Zone</b>.'],
+  windows: ['Right-click the clock in the taskbar and choose <b>Adjust date and time</b> (or <b>Settings</b> → <b>Time &amp; language</b> → <b>Date &amp; time</b>).', 'Turn on <b>Set time automatically</b>.', 'Turn on <b>Set time zone automatically</b> (or choose your time zone from the list).', 'Under <b>Additional settings</b>, click <b>Sync now</b>.'],
+  mac: ['Open the <b>Apple menu</b> → <b>System Settings</b>.', 'Click <b>General</b> → <b>Date &amp; Time</b>.', 'Turn on <b>Set time and date automatically</b> (source: <b>time.apple.com</b>).', 'Turn on <b>Set time zone automatically using your current location</b>.'],
+  chromeos: ['Click the clock at the bottom right, then the <b>Settings</b> gear.', 'Go to <b>System preferences</b> (or <b>Advanced</b>) → <b>Date and time</b>.', 'Under <b>Time zone</b>, choose <b>Set automatically</b>.', 'Chromebooks set the time from the internet automatically; restart if it is still wrong.'],
+  linux: ['Open a terminal.', 'Turn on network time: <b>sudo timedatectl set-ntp true</b>', 'Set your time zone, for example: <b>sudo timedatectl set-timezone Asia/Kolkata</b>', 'Check with <b>timedatectl</b>: it should say <b>System clock synchronized: yes</b>.']
+};
+function detectOS() {
+  const ua = navigator.userAgent;
+  if (/Android/.test(ua)) return 'android';
+  if (/iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  if (/Windows/.test(ua)) return 'windows';
+  if (/CrOS/.test(ua)) return 'chromeos';
+  if (/Mac/.test(ua)) return 'mac';
+  if (/Linux/.test(ua)) return 'linux';
+  return 'android';
+}
+function showGuide() { $('osteps').innerHTML = guides[$('os').value].map(s => '<li>' + s + '</li>').join(''); }
+$('os').value = detectOS();
+$('os').addEventListener('change', showGuide);
+showGuide();
+
+// --- sync ---
 async function sync() {
+  if (busy) return;
+  busy = true;
   const btn = $('sync');
   btn.disabled = true; btn.textContent = 'Syncing…';
-  $('status').className = ''; $('status').textContent = '';
-  // ask every time server at once, keep the fastest answer (most accurate)
+  steps.forEach((_, i) => step(i, ''));
+
+  // 1. ask every time server at once
+  step(0, 'run');
   const zoneP = getIpZone();
   const runs = await Promise.allSettled(sources.map(async ([n, fn]) => ({n, ...(await measure(fn))})));
   const ok = runs.filter(r => r.status === 'fulfilled').map(r => r.value).sort((a, b) => a.rtt - b.rtt);
-  let result = ok[0], name = result && result.n;
-  // refine with a second sample from the winner
-  if (result) try {
-    const b = await measure(sources.find(s => s[0] === name)[1]);
-    if (b.rtt < result.rtt) result = {...result, ...b};
-  } catch {}
-  const ipZoneVal = ok.find(r => r.zone)?.zone || await zoneP;
-  btn.disabled = false; btn.textContent = 'Sync again';
+  let result = ok[0];
+
   if (!result) {
+    step(0, 'fail', 'no answer');
+    busy = false; btn.disabled = false; btn.textContent = 'Try again';
+    nextAt = Date.now() + 15000; // retry sooner
     $('status').className = 'bad';
     $('status').textContent = /^https?:/.test(location.protocol)
-      ? 'Could not reach any internet time server. Check your internet connection (or a blocker/firewall) and try again.'
-      : 'Open this page from its web link: when opened as a local file or inside a preview, the browser blocks internet access.';
+      ? 'Could not reach any internet time server. Check your internet connection (or a blocker/firewall). Retrying automatically…'
+      : 'Open this page from its web link: as a local file or inside a preview, the browser blocks internet access.';
     return;
   }
-  const ipZone = ipZoneVal;
-  offset = result.offset;
+  step(0, 'done', ok.length + ' of ' + sources.length + ' answered');
+
+  // 2. refine with a second sample from the fastest server
+  step(1, 'run');
+  try {
+    const b = await measure(sources.find(s => s[0] === result.n)[1]);
+    if (b.rtt < result.rtt) result = {...result, ...b};
+  } catch {}
+  step(1, 'done', '±' + Math.round(result.rtt / 2) + ' ms');
+
+  // 3. time zone of the network you're on
+  step(2, 'run');
+  const ipZone = ok.find(r => r.zone)?.zone || await zoneP;
   const devZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   zone = ipZone || devZone;
-  synced = true;
+  step(2, 'done', zone);
+
+  // 4. compare
+  step(3, 'run');
+  offset = result.offset;
+  synced = true; lastAt = Date.now();
+  const clockBad = Math.abs(offset) >= 2000;
+  const zoneBad = !!ipZone && ipZone !== devZone && gmt(Date.now(), ipZone) !== gmt(Date.now(), devZone);
+  step(3, clockBad || zoneBad ? 'fail' : 'done', clockBad ? 'off by ' + human(offset) : zoneBad ? 'zone mismatch' : 'in sync');
 
   $('info').hidden = false;
-  $('src').textContent = name + ' (±' + Math.round(result.rtt / 2) + ' ms)';
+  $('src').textContent = result.n + ' (±' + Math.round(result.rtt / 2) + ' ms)';
   $('diff').textContent = Math.abs(offset) < 1000 ? 'In sync' : 'Device is ' + human(offset) + (offset > 0 ? ' behind' : ' ahead');
-  $('dz').textContent = devZone;
-  $('nz').textContent = ipZone || 'not detected';
-  $('zone').textContent = zone + ' · ' + fmt(Date.now() + offset, {timeZoneName:'longOffset'}).split(' ').pop();
+  $('dz').textContent = devZone + ' (' + gmt(Date.now(), devZone) + ')';
+  $('nz').textContent = ipZone ? ipZone + ' (' + gmt(Date.now(), ipZone) + ')' : 'not detected';
+  $('zone').textContent = zone + ' · ' + gmt(Date.now(), zone);
 
-  const clockBad = Math.abs(offset) >= 2000;
-  const zoneBad = ipZone && ipZone !== devZone &&
-    fmt(Date.now(), {timeZoneName:'longOffset'}) !== new Intl.DateTimeFormat(undefined, {timeZone: devZone, timeZoneName:'longOffset'}).format(Date.now());
   if (clockBad || zoneBad) {
     $('status').className = 'bad';
-    $('status').textContent = [clockBad && 'Your device clock is off by ' + human(offset) + '.', zoneBad && 'Your device time zone looks wrong.'].filter(Boolean).join(' ');
-    $('fix').hidden = false;
-    $('fix').innerHTML = '<b>Fix it on this device</b>';
-    $('fix').append(fixSteps());
+    $('status').textContent = [clockBad && 'Your device clock is off by ' + human(offset) + '.', zoneBad && 'Your device time zone looks wrong.'].filter(Boolean).join(' ') + ' Follow the steps below to fix it.';
+    $('guide').className = 'alert';
   } else {
     $('status').className = 'ok';
     $('status').textContent = '✓ Your device date, time and time zone are correct.';
-    $('fix').hidden = true;
+    $('guide').className = '';
   }
+
+  busy = false; btn.disabled = false; btn.textContent = 'Sync now';
+  nextAt = Date.now() + AUTO_MS;
   tick();
 }
 
+// --- clock + automation ---
+let lastWall = Date.now(), lastPerf = performance.now();
+function tick() {
+  const now = Date.now() + offset;
+  $('time').textContent = fmt(now, {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  if (synced) {
+    $('date').textContent = fmt(now, {weekday:'long', year:'numeric', month:'long', day:'numeric'});
+    $('dev').textContent = new Intl.DateTimeFormat(undefined, {dateStyle:'medium', timeStyle:'medium'}).format(Date.now());
+    const ago = Math.round((Date.now() - lastAt) / 1000);
+    $('last').textContent = ago < 5 ? 'just now' : ago < 60 ? ago + ' s ago' : Math.round(ago / 60) + ' min ago';
+  }
+  // the device clock was changed (e.g. user fixed it in settings): re-check right away
+  const wall = Date.now(), perf = performance.now();
+  if (Math.abs((wall - lastWall) - (perf - lastPerf)) > 2000) nextAt = 0;
+  lastWall = wall; lastPerf = perf;
+
+  if ($('auto').checked && !busy && Date.now() >= nextAt && !document.hidden) sync();
+  $('next').textContent = busy ? 'syncing…' : $('auto').checked ? 'next in ' + Math.max(0, Math.ceil((nextAt - Date.now()) / 1000)) + ' s' : 'auto-sync off';
+}
+
+try { $('auto').checked = localStorage.getItem('autoSync') !== 'off'; } catch {}
+$('auto').addEventListener('change', e => {
+  try { localStorage.setItem('autoSync', e.target.checked ? 'on' : 'off'); } catch {}
+  if (e.target.checked) nextAt = 0;
+  tick();
+});
 $('sync').addEventListener('click', sync);
-tick(); timer = setInterval(tick, 250);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && $('auto').checked) nextAt = 0; });
+addEventListener('online', () => { nextAt = 0; });
+
+sync(); // sync automatically on open
+setInterval(tick, 250);
 }
 </script>
 </body>
